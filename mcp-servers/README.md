@@ -1,148 +1,51 @@
-# MCP Servers - Docker Configuration
+# MCP Servers
 
-Containerized MCP (Model Context Protocol) servers for use with Claude Desktop and Claude Code.
+The catalog of MCP (Model Context Protocol) servers the agents use. Nothing in
+this directory runs a server, with one exception noted below: every server is
+registered with Claude Code at user scope (`claude mcp add --scope user …`) and
+started by Claude Code itself.
 
-## Quick Start
+MCP is reserved for signed-in services. Anything that just runs a program is a
+CLI called through Bash (`aa image`, `ffmpeg`, `gh`, `contactbook`).
 
-```bash
-# 1. Build Docker images
-./scripts/build.sh
+## Servers in use
 
-# 2. Initialize OAuth (run once per account)
-./scripts/oauth-init.sh
+| Name in Claude Code | Started with | Auth |
+|---|---|---|
+| `gmail` (board account) | `npx -y @gongrzhe/server-gmail-autoauth-mcp` | OAuth; `GMAIL_OAUTH_PATH`, `GMAIL_CREDENTIALS_PATH` |
+| `gmail-personal` | `npx -y @gongrzhe/server-gmail-autoauth-mcp` | OAuth; same two variables, different paths |
+| `google-docs-mcp` | `npx -y @brdemorin/google-docs-mcp-server` | `client_id`, `client_secret`, `refresh_token` |
+| `google-drive` | `npx -y @isaacphi/mcp-gdrive` | `CLIENT_ID`, `CLIENT_SECRET`, `GDRIVE_CREDS_DIR` |
+| `chrome` | `npx -y chrome-devtools-mcp@latest` | none |
+| `apple-mcp` | `npx -y mcp-server-apple-events@1.5.0` (pinned) | macOS permissions |
+| `apple-contacts` | `python3 mcp-servers/wrappers/contactbook-mcp-shim.py` | macOS permissions |
+| `voicemode` | `uvx voice-mode` | none |
 
-# 3. Verify setup
-./scripts/verify.sh
+Check what is registered and healthy with `claude mcp list`.
 
-# 4. Update Claude Desktop config (see below)
-```
-
-## Architecture
-
-```
-Claude Desktop/Code
-        │
-        ▼ (spawns subprocess)
-   Wrapper Script (wrappers/mcp-gmail-board.sh)
-        │
-        ▼ (docker run -i)
-   Docker Container (mcp-gmail:latest)
-        │
-        ▼ (volume mount)
-   Host OAuth Tokens (~/.config/mcp-*)
-```
-
-## Directory Structure
+## What lives here
 
 ```
 mcp-servers/
-├── images/              # Dockerfiles
-│   ├── gmail/
-│   └── gdrive/
-├── wrappers/            # Shell scripts that bridge Claude to Docker
-├── scripts/             # Build, OAuth, and verification scripts
-├── docker-compose.yml   # Container definitions
-└── .env.example         # Environment template
+├── registry/servers.json   # catalog: every server, its status, why it was kept or removed
+├── assignments.json        # which agents/teams may use which servers (empty = everyone)
+└── wrappers/
+    └── contactbook-mcp-shim.py   # the one executable: see below
 ```
 
-## Available MCP Servers
+`wrappers/contactbook-mcp-shim.py` sits between Claude Code and the
+`contactbook` binary. The binary's tool schemas omit `type: object`, which
+Claude Code rejects; the shim adds it and passes everything else through.
 
-| Server | Account | Wrapper Script |
-|--------|---------|----------------|
-| Gmail | Board (wharfside) | `wrappers/mcp-gmail-board.sh` |
-| Gmail | Personal | `wrappers/mcp-gmail-personal.sh` |
-| Google Drive | Board (wharfside) | `wrappers/mcp-gdrive-board.sh` |
-| Google Drive | Personal | `wrappers/mcp-gdrive-personal.sh` |
+## Credentials
 
-## Native MCP Servers (No Docker)
+Never commit credentials. OAuth client files and tokens live outside the repo,
+at the paths each server's environment variables point to. `.env` files are
+ignored here.
 
-| Server | Package | Auth |
-|--------|---------|------|
-| Apple Events | `mcp-server-apple-events` | macOS permissions |
-| Apple Contacts | `contactbook` (custom Swift) | macOS permissions |
-| OpenAI Image | `@lpenguin/openai-image-mcp` | `OPENAI_API_KEY` env var |
+## History
 
-### OpenAI Image Generation
-
-Generates and edits images using OpenAI models (gpt-image-1, DALL-E 3, etc.).
-
-```bash
-# Already configured via claude mcp add. Just needs OPENAI_API_KEY in environment.
-npx -y @lpenguin/openai-image-mcp
-```
-
-Supports: gpt-image-1, gpt-image-1-mini, DALL-E 3, DALL-E 2. Features transparency, multiple formats (PNG/JPEG/WebP), and quality controls.
-
-## Claude Desktop Configuration
-
-Update `~/Library/Application Support/Claude/claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "gmail": {
-      "command": "/Users/nickdemarco/AgentArchitect/mcp-servers/wrappers/mcp-gmail-board.sh",
-      "args": [],
-      "env": {}
-    },
-    "gmail-personal": {
-      "command": "/Users/nickdemarco/AgentArchitect/mcp-servers/wrappers/mcp-gmail-personal.sh",
-      "args": [],
-      "env": {}
-    },
-    "gdrive": {
-      "command": "/Users/nickdemarco/AgentArchitect/mcp-servers/wrappers/mcp-gdrive-board.sh",
-      "args": [],
-      "env": {}
-    },
-    "gdrive-personal": {
-      "command": "/Users/nickdemarco/AgentArchitect/mcp-servers/wrappers/mcp-gdrive-personal.sh",
-      "args": [],
-      "env": {}
-    }
-  }
-}
-```
-
-## Credentials Setup
-
-OAuth credentials are stored on the host and mounted into containers:
-
-```
-~/.config/
-├── mcp-gmail-board/
-│   ├── credentials.json    # OAuth client credentials (from Google Cloud)
-│   └── token.json          # OAuth token (created during auth)
-├── mcp-gmail-personal/
-│   ├── credentials.json
-│   └── token.json
-├── mcp-gdrive-board/
-│   └── gcp-oauth.keys.json # OAuth client credentials
-└── mcp-gdrive-personal/
-    └── gcp-oauth.keys.json
-```
-
-## Troubleshooting
-
-### Docker not running
-```
-ERROR: Docker is not running
-```
-Start Docker Desktop before using MCP servers.
-
-### OAuth not initialized
-```
-WARNING: token.json not found
-```
-Run `./scripts/oauth-init.sh` to complete OAuth flow.
-
-### Container fails to start
-Check logs with:
-```bash
-docker logs mcp-gmail-board-<pid>
-```
-
-### Manual MCP test
-```bash
-echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | ./wrappers/mcp-gmail-board.sh
-```
+Until 2026-10-06 this directory also held a Docker layer: one image per server,
+a compose file, wrapper scripts that ran `docker run -i`, and build, OAuth and
+verify scripts. Nothing had used it since the servers moved to `npx`, so it was
+removed. It is in git history if a containerized setup is ever wanted again.

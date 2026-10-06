@@ -6,48 +6,63 @@
       "name": "Gmail MCP Server",
       "package": "@gongrzhe/server-gmail-autoauth-mcp@1.1.11",
       "type": "nodejs",
-      "image": "mcp-gmail:latest",
-      "accounts": ["board", "personal"],
+      "accounts": [
+        "board",
+        "personal"
+      ],
       "auth": "oauth",
       "credentials": {
         "pattern": "~/.config/mcp-gmail-{account}/",
-        "required": ["gcp-oauth.keys.json"],
-        "generated": ["token.json"]
+        "required": [
+          "gcp-oauth.keys.json"
+        ],
+        "generated": [
+          "token.json"
+        ]
       },
-      "wrapper_pattern": "mcp-gmail-{account}.sh",
-      "status": "active"
+      "status": "active",
+      "notes_2026_10_06": "Registered twice at user scope (`gmail` for the board account, `gmail-personal` for the personal one) via `npx -y @gongrzhe/server-gmail-autoauth-mcp`; each entry sets GMAIL_OAUTH_PATH and GMAIL_CREDENTIALS_PATH. The Docker image and wrapper scripts were removed from this repo on 2026-10-06."
     },
     "gdrive": {
       "name": "Google Drive MCP Server",
       "package": "@isaacphi/mcp-gdrive@0.2.0",
       "type": "nodejs",
       "image": "mcp-gdrive:latest",
-      "accounts": ["board", "personal"],
+      "accounts": [
+        "board",
+        "personal"
+      ],
       "auth": "oauth",
       "credentials": {
         "pattern": "~/.config/mcp-gdrive-{account}/",
-        "required": ["gcp-oauth.keys.json"],
-        "generated": ["credentials.json"]
+        "required": [
+          "gcp-oauth.keys.json"
+        ],
+        "generated": [
+          "credentials.json"
+        ]
       },
       "wrapper_pattern": "mcp-gdrive-{account}.sh",
       "status": "deprecated",
       "deprecated_date": "2026-01-25",
-      "deprecated_reason": "Replaced by local file access via Mac Google Drive sync for files in the synced tree (faster, no network). For arbitrary Drive files outside the sync, use the hosted 'claude.ai Google Drive' connector (Anthropic-owned OAuth, configured via /mcp menu, tools namespaced mcp__claude_ai_Google_Drive__*). Do NOT reinstate @isaacphi/mcp-gdrive: its bundled OAuth client is locked to the publisher's Workspace org and returns org_internal 403s for external accounts."
+      "deprecated_reason": "Replaced by local file access via Mac Google Drive sync for reduced overhead and increased speed"
     },
     "google-docs": {
       "name": "Google Docs MCP Server",
       "package": "google-docs-mcp@1.0.0",
       "type": "nodejs",
-      "image": "mcp-google-docs:latest",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "oauth",
       "credentials": {
         "pattern": "~/.config/mcp-google-docs/",
-        "required": ["credentials.json"],
+        "required": [
+          "credentials.json"
+        ],
         "notes": "Requires client_id, client_secret, refresh_token in JSON"
       },
-      "wrapper": "mcp-google-docs.sh",
-      "status": "active"
+      "notes_2026_10_06": "Removed and restored on the same day. An 8-week audit showed zero calls, but this is the only server that edits a Google Doc in place (google_docs_update, google_docs_append), which Nick needs. Registered at user scope as `google-docs-mcp` via `npx -y @brdemorin/google-docs-mcp-server`; verify_connection passed after the restore."
     },
     "powerpoint": {
       "name": "PowerPoint MCP Server",
@@ -59,16 +74,18 @@
       "transport": "streamable-http",
       "port": 8001,
       "url": "http://localhost:8001/mcp",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "none",
       "mounts": {
         "templates": {
-          "host": "/Users/nickdemarco/Workspaces/mcp_servers/Office-PowerPoint-MCP-Server/templates",
+          "host": "${MCP_SERVERS_PATH}",
           "container": "/app/templates",
           "mode": "ro"
         },
         "workspace": {
-          "host": "/Users/nickdemarco/Workspaces/mcp_servers/Office-PowerPoint-MCP-Server/workspace",
+          "host": "${MCP_SERVERS_PATH}",
           "container": "/app/workspace",
           "mode": "rw"
         }
@@ -80,37 +97,48 @@
       "claude_code_config": {
         "type": "stdio",
         "command": "python",
-        "args": ["mcp-servers/images/powerpoint/ppt_server.py"]
+        "args": [
+          "mcp-servers/images/powerpoint/ppt_server.py"
+        ]
       },
       "docker_config": {
         "type": "streamable-http",
         "url": "http://localhost:8001/mcp"
       },
       "tool_count": 37,
-      "status": "active"
+      "status": "removed",
+      "removed_reason": "Not registered in Claude Code and its container is not running (checked 2026-10-06). Presentations are built with python-pptx scripts."
     },
     "gtasks": {
       "name": "Google Tasks MCP Server",
       "package": "@brandcast_app/google-tasks-mcp@0.1.0",
       "type": "nodejs",
       "image": "mcp-gtasks:latest",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "oauth",
       "credentials": {
         "pattern": "~/.config/mcp-gtasks/",
-        "required": [".env"],
+        "required": [
+          ".env"
+        ],
         "notes": "Requires GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN in .env file"
       },
       "wrapper": "mcp-gtasks.sh",
-      "status": "active"
+      "status": "removed",
+      "removed": "2026-10-06",
+      "removed_reason": "Zero calls in an 8-week transcript audit. Tasks live in Apple Reminders (apple-mcp)."
     },
     "apple-mcp": {
       "name": "Apple Events MCP Server",
-      "package": "mcp-server-apple-events",
+      "package": "mcp-server-apple-events@1.5.0",
       "type": "nodejs",
-      "version": "1.3.0",
+      "version": "1.5.0",
       "repository": "https://github.com/FradSer/mcp-server-apple-events",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "none",
       "credentials": {
         "notes": "Uses macOS EventKit + Swift binaries for Reminders/Calendar. Grant permissions when prompted."
@@ -122,7 +150,10 @@
       "claude_code_config": {
         "type": "stdio",
         "command": "npx",
-        "args": ["-y", "mcp-server-apple-events"]
+        "args": [
+          "-y",
+          "mcp-server-apple-events"
+        ]
       },
       "platform": "macOS",
       "status": "active",
@@ -133,7 +164,8 @@
         "AppleScript fallback for permissions handling",
         "Covers Reminders + Calendar via EventKit",
         "No Docker needed - runs via npx"
-      ]
+      ],
+      "notes_2026_10_06": "Pinned after an unpinned npx self-update on 2026-08-19 left the npx cache half-renamed and the server dead for seven weeks."
     },
     "apple-contacts": {
       "name": "Apple Contacts MCP Server",
@@ -141,7 +173,9 @@
       "type": "swift",
       "version": "0.1.0",
       "repository": "https://github.com/RyanLisse/Contactbook",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "none",
       "credentials": {
         "notes": "Uses Apple Contacts framework via Swift. Grant permissions when prompted."
@@ -153,8 +187,11 @@
       ],
       "claude_code_config": {
         "type": "stdio",
-        "command": "/Users/nickdemarco/Workspaces/Contactbook/.build/release/contactbook",
-        "args": ["mcp", "serve"]
+        "command": "${HOME_PATH}",
+        "args": [
+          "mcp",
+          "serve"
+        ]
       },
       "platform": "macOS",
       "status": "active",
@@ -164,7 +201,8 @@
         "Built in Swift with native Contacts framework",
         "Full CRUD plus group management",
         "No Docker needed - local binary"
-      ]
+      ],
+      "notes_2026_10_06": "Binary relocated to ~/.local/bin/contactbook (source archived to Google Drive). The registered MCP command is `python3 mcp-servers/wrappers/contactbook-mcp-shim.py`, which adds the `type: object` the server's tool schemas omit."
     },
     "openai-image": {
       "name": "OpenAI Image Generation MCP Server (nickdnj fork w/ gpt-image-2)",
@@ -173,10 +211,14 @@
       "repository": "https://github.com/nickdnj/openai-image-mcp/tree/feat/gpt-image-2",
       "upstream_repository": "https://github.com/lpenguin/openai-image-mcp",
       "upstream_pr": "https://github.com/lpenguin/openai-image-mcp/pull/9",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "api_key",
       "credentials": {
-        "required": ["OPENAI_API_KEY"],
+        "required": [
+          "OPENAI_API_KEY"
+        ],
         "notes": "Uses OPENAI_API_KEY environment variable. the user's Pro plan key is already in the shell environment."
       },
       "capabilities": [
@@ -191,9 +233,12 @@
       "claude_code_config": {
         "type": "stdio",
         "command": "npx",
-        "args": ["-y", "github:nickdnj/openai-image-mcp#feat/gpt-image-2"]
+        "args": [
+          "-y",
+          "github:nickdnj/openai-image-mcp#feat/gpt-image-2"
+        ]
       },
-      "status": "active",
+      "status": "removed",
       "notes": [
         "Running from nickdnj fork at feat/gpt-image-2 branch until upstream PR merges",
         "Fork adds two tools: generate_image_gpt2 (standard) and generate_image_gpt2_thinking (reasoning mode)",
@@ -201,14 +246,18 @@
         "Upstream PR: https://github.com/lpenguin/openai-image-mcp/pull/9 — switch back to @lpenguin/openai-image-mcp on npm once merged + published",
         "No Docker needed - runs via npx with prepare script triggering TypeScript build",
         "API key inherited from environment"
-      ]
+      ],
+      "removed": "2026-10-06",
+      "removed_reason": "Replaced by the `aa image` CLI (scripts/gen-image.py). The fork also logged the API key to stderr at startup."
     },
     "video-editor": {
       "name": "FFmpeg Video Editor MCP Server",
       "package": "video-editor==0.1.0 (from GitHub)",
       "type": "python",
       "repository": "https://github.com/Kush36Agrawal/Video_Editor_MCP",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "none",
       "credentials": {
         "notes": "Requires FFmpeg installed in system PATH (brew install ffmpeg)"
@@ -226,9 +275,12 @@
       "claude_code_config": {
         "type": "stdio",
         "command": "python",
-        "args": ["-c", "from video_editor.server import mcp; mcp.run(transport='stdio')"]
+        "args": [
+          "-c",
+          "from video_editor.server import mcp; mcp.run(transport='stdio')"
+        ]
       },
-      "status": "active",
+      "status": "removed",
       "notes": [
         "PyPI 'video-editor' package is a different tool - must install from GitHub",
         "Entry point bug: use python -c import instead of 'video-editor' CLI",
@@ -236,7 +288,9 @@
         "Provides execute_ffmpeg tool",
         "No Docker needed",
         "Fallback: run ffmpeg directly via Bash"
-      ]
+      ],
+      "removed": "2026-10-06",
+      "removed_reason": "Zero calls in an 8-week transcript audit; agents run ffmpeg through Bash."
     },
     "voicemode": {
       "name": "VoiceMode MCP Server",
@@ -245,7 +299,9 @@
       "type": "python-uvx",
       "version": "latest",
       "repository": "https://github.com/nicobailey/voice-mode",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "none",
       "credentials": {
         "notes": "No credentials required. Models download automatically on first use (~1.5GB for Whisper)."
@@ -261,10 +317,17 @@
       "claude_code_config": {
         "type": "stdio",
         "command": "uvx",
-        "args": ["voice-mode"]
+        "args": [
+          "voice-mode"
+        ]
       },
       "platform": "cross-platform",
-      "dependencies": ["Python 3.10+", "uv", "Microphone access", "Speaker/headphones"],
+      "dependencies": [
+        "Python 3.10+",
+        "uv",
+        "Microphone access",
+        "Speaker/headphones"
+      ],
       "status": "active",
       "notes": [
         "Models download on first use (~1.5GB for Whisper)",
@@ -280,11 +343,20 @@
       "type": "python",
       "version": "2.1.0",
       "image": "mcp-pdfscribe:latest",
-      "accounts": ["default"],
+      "accounts": [
+        "default"
+      ],
       "auth": "api_key",
       "credentials": {
-        "required_one_of": ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"],
-        "optional": ["GOOGLE_DRIVE_CREDENTIALS", "RAG_DB_HOST", "RAG_DB_PASSWORD"],
+        "required_one_of": [
+          "ANTHROPIC_API_KEY",
+          "OPENAI_API_KEY"
+        ],
+        "optional": [
+          "GOOGLE_DRIVE_CREDENTIALS",
+          "RAG_DB_HOST",
+          "RAG_DB_PASSWORD"
+        ],
         "notes": "Supports both Anthropic (Claude Sonnet 4) and OpenAI (GPT-4o) for vision. Set AI_PROVIDER=openai to switch."
       },
       "capabilities": [
@@ -303,22 +375,28 @@
         "embeddings": "OpenAI text-embedding-3-small",
         "chunk_size": 800,
         "chunk_overlap": 120,
-        "tools": ["ingest_document", "search_documents", "list_indexed"]
+        "tools": [
+          "ingest_document",
+          "search_documents",
+          "list_indexed"
+        ]
       },
       "mounts": {
-        "cli": "/Users/nickdemarco/Workspaces/pdfscribe_cli",
+        "cli": "${PDFSCRIBE_CLI_PATH}",
         "workspace": "~/.config/mcp-pdfscribe/workspace",
         "outputs": "~/.config/mcp-pdfscribe/outputs"
       },
       "wrapper": "mcp-pdfscribe.sh",
       "repository": "https://github.com/nickdnj/pdfscribe_cli",
-      "status": "active",
+      "status": "removed",
       "stats": {
         "pages_transcribed": 89,
         "documents_processed": 7,
         "avg_time_per_page": "5.5s",
         "cache_speedup": "350x"
-      }
+      },
+      "removed": "2026-10-06",
+      "removed_reason": "Retired in PDFScribe v3.0 (native vision); the MCP registration was removed 2026-10-06."
     }
   }
 }

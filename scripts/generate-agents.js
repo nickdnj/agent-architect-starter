@@ -16,8 +16,10 @@
 
 const fs = require('fs');
 const path = require('path');
+const { loadCommonInstructions } = require('./lib/orchestrator-common');
 
 // Configuration
+const AA_ROOT = path.join(__dirname, '..');
 const AGENTS_DIR = path.join(__dirname, '..', 'agents');
 const TEAMS_DIR = path.join(__dirname, '..', 'teams');
 const OUTPUT_AGENTS_DIR = path.join(__dirname, '..', '.claude', 'agents');
@@ -31,12 +33,50 @@ function resolveWikiRoot() {
 }
 const WIKI_ROOT = resolveWikiRoot();
 
-// MCP Server mapping: Agent Architect config -> Claude Code tools
-// All external services are accessed via Bash CLI commands (gog, python, curl).
-// No MCP tool patterns needed. The mcp_servers field in config.json still
-// documents which services an agent needs (for dependency tracking / CLI docs injection).
+// Collector for always_load files that could not be read at generation time.
+// extractWikiAccess() pushes; processAgent() drains it per agent. Without this
+// a missing wiki page becomes an invisible "(file not found)" hole in a shipped
+// system prompt and generation still exits 0.
+let missingAlwaysLoad = [];
+
+// MCP Server mapping: Agent Architect config -> Claude Code tool patterns.
+// Maps the logical server name used in config.json mcp_servers to the actual
+// MCP server namespace(s) registered with Claude Code. Emitted into the
+// generated agent's `tools:` frontmatter so specialists can reach the service
+// directly instead of shelling out.
+//
+// Servers with no entry here fall back to Bash + injected CLI docs.
 const MCP_SERVER_MAPPING = {
-  // All map to Bash (already in BASE_TOOLS) — no special tool patterns.
+  'gmail': ['mcp__gmail__*'],
+  'gmail-personal': ['mcp__gmail-personal__*'],
+  // google-docs-mcp is the only tool that edits a Google Doc in place
+  // (google_docs_update / google_docs_append). It was removed on 2026-10-06
+  // after an audit showed zero calls in eight weeks, then restored the same
+  // day: Nick needs in-place edits, and the hosted Drive connector cannot do them.
+  'google-docs': ['mcp__google-docs-mcp__*'],
+  'gdrive': ['mcp__google-drive__*'],
+  // Agent configs use both spellings; only 'gdrive' was mapped, so agents that
+  // said 'google-drive' (personal-assistant, account-researcher, value-engineer)
+  // silently got no Drive tools in their frontmatter.
+  'google-drive': ['mcp__google-drive__*'],
+  'gcal': ['mcp__claude_ai_Google_Calendar__*'],
+  // gtasks MCP removed 2026-10-06 (zero calls in eight weeks). Tasks live in
+  // Apple Reminders (apple-mcp). The key stays so old configs do not error.
+  'gtasks': [],
+  'apple-mcp': ['mcp__apple-mcp__*'],
+  'chrome': ['mcp__chrome__*'],
+  // openai-image MCP retired 2026-10-06 in favor of the `aa image` CLI
+  // (scripts/gen-image.py). The key stays as a capability flag: declaring
+  // agents get the `aa image` docs below, and no MCP tools.
+  'openai-image': [],
+  // pdfscribe MCP retired in v3.0 — PDFScribe now transcribes with native vision.
+  // The key is kept so declaring agents still get the delegation docs, but it
+  // grants no MCP tools.
+  'pdfscribe': [],
+  // video-editor MCP removed 2026-10-06: zero calls in eight weeks while ffmpeg
+  // ran 176 times through Bash. Capability flag only; see the docs below.
+  'video-editor': [],
+  'voicemode': ['mcp__voicemode__*'],
 };
 
 // ============================================================================
@@ -91,44 +131,91 @@ function validateAgentSpec(config, parentDirName) {
 // CLI tool documentation injected into generated skills/agents based on mcp_servers list.
 // These tell agents HOW to use each service via CLI commands.
 const CLI_TOOL_DOCS = {
-  'gmail': `## Gmail CLI (gog)
-Use \`gog\` via Bash for all email operations. Always use \`--json\` for parseable output.
-- Search: \`gog gmail search 'query' --json --max 20 --account BOARD_EMAIL\`
-- Read thread: \`gog gmail threads get <threadId> --json --account BOARD_EMAIL\`
-- Send: \`gog gmail send --to addr --subject "..." --body "..." --account BOARD_EMAIL\`
-- Draft: \`gog gmail drafts create --to addr --subject "..." --body "..." --account BOARD_EMAIL\`
-- Labels: \`gog gmail labels list --json --account BOARD_EMAIL\`
-- Attachments: \`gog gmail attachments download <messageId> --account BOARD_EMAIL\`
+  'gmail': `## Gmail (MCP — YourTeam / board account)
+Use the \`mcp__gmail__*\` tools directly. Do NOT shell out to a CLI.
+- Search: \`mcp__gmail__search_emails\`
+- Read: \`mcp__gmail__read_email\`
+- Draft: \`mcp__gmail__draft_email\`
+- Labels: \`mcp__gmail__list_email_labels\`, \`mcp__gmail__modify_email\`
+- Attachments: \`mcp__gmail__download_attachment\`
+
+**Account routing:** this server is the **YourTeam board** account (BOARD_EMAIL) only.
+**Always draft, never send** — Nick sends. Use \`draft_email\`, not \`send_email\`.
+**Before analyzing a thread or proposing a reply, search \`in:sent\` first** so you don't
+re-litigate something already answered.
 `,
-  'gmail-personal': `## Gmail CLI - Personal (gog)
-Same as Gmail CLI but use \`--account PERSONAL_EMAIL\` for the personal account.
+  'gmail-personal': `## Gmail (MCP — personal account)
+Use the \`mcp__gmail-personal__*\` tools — same surface as \`mcp__gmail__*\`, but bound to
+the personal Demarconet account (PERSONAL_EMAIL). Same rules: draft, never send; check
+\`in:sent\` before proposing replies.
 `,
-  'google-docs': `## Google Docs CLI (gog)
-- Create: \`gog docs create --title "Document" --json --account BOARD_EMAIL\`
-- Read: \`gog docs to-text <docId> --account BOARD_EMAIL\`
-- Export: \`gog docs export <docId> --format pdf --out ./output.pdf --account BOARD_EMAIL\`
+  'google-docs': `## Google Docs (MCP)
+Use the \`mcp__google-docs-mcp__*\` tools. This is the only path that edits a Doc in place.
+- Create: \`mcp__google-docs-mcp__google_docs_create\`
+- Read as markdown: \`mcp__google-docs-mcp__google_docs_to_markdown\`
+- **Edit in place:** \`mcp__google-docs-mcp__google_docs_update\` (replace content) and
+  \`mcp__google-docs-mcp__google_docs_append\` (add to the end). Prefer editing the existing Doc
+  over creating a new copy, so links Nick has already shared keep working.
+- Export: \`mcp__google-docs-mcp__google_docs_export\`
+- Search: \`mcp__google-docs-mcp__google_docs_search\`
+
+In cloud or iOS sessions this local server is not available. There, the hosted Google Drive
+connector can create and read Docs (\`mcp__claude_ai_Google_Drive__create_file\`,
+\`read_file_content\`) but cannot edit one in place; say so instead of silently making a copy.
 `,
-  'gdrive': `## Google Drive CLI (gog)
-- Search: \`gog drive search 'query' --json --account BOARD_EMAIL\`
-- Download: \`gog drive download <fileId> --out ./file --account BOARD_EMAIL\`
-- Upload: \`gog drive upload ./file --parent <folderId> --account BOARD_EMAIL\`
+  'gdrive': `## Google Drive (MCP)
+- Search: \`mcp__google-drive__gdrive_search\`
+- Read file: \`mcp__google-drive__gdrive_read_file\`
+- Sheets read/write: \`mcp__google-drive__gsheets_read\`, \`mcp__google-drive__gsheets_update_cell\`
+
+Shared drives are also mirrored locally under
+\`~/Library/CloudStorage/GoogleDrive-<account>/Shared drives/\` — for bulk reads, prefer
+Read/Glob against that path over per-file MCP calls.
 `,
-  'pdfscribe': `## PDF Transcription (CLI)
-Use the pdfscribe Python CLI directly:
-- Transcribe: \`python pdfscribe_cli/pdfscribe_cli.py <pdf_file> -o <output.md>\`
-- Split large PDF: \`python pdfscribe_cli/src/split_pdf.py <pdf> --pages-per-chunk 50\`
-- RAG ingest: \`python pdfscribe_cli/src/rag.py ingest <file> --bucket <bucket_id>\`
-- RAG search: \`python pdfscribe_cli/src/rag.py search 'query' --bucket <bucket_id>\`
+  'pdfscribe': `## PDF Transcription (PDFScribe skill)
+Do NOT shell out to a transcription CLI or MCP — that path was retired in v3.0.
+Delegate to the **PDFScribe** specialist, which reads PDF pages with native vision:
+
+\`Task(subagent_type="PDFScribe", prompt="Transcribe <path/to/file.pdf>")\`
+
+PDFScribe checks its checksum-validated cache first, so re-requesting a document
+already transcribed is effectively free. It returns the path to
+\`{basename}-transcribed.md\` plus a summary and any pages needing human review.
+
+If you only need a quick look at a short PDF, you may also just \`Read\` it
+directly (max 20 pages per call) — but anything being archived, cited, or
+ingested should go through PDFScribe so it lands in the cache with the full
+transcription spec applied.
+
+Ask PDFScribe for RAG ingest (\`--bucket <bucket_id>\`) or page splitting in the
+same request. For **searching** an existing bucket, use the \`rag-search\` agent.
 `,
-  'openai-image': `## Image Generation (OpenAI API)
-Use curl or Python to generate images directly:
+  'openai-image': `## Image Generation (\`aa image\`)
+Generate images with the \`aa image\` command through Bash. There is no image MCP server.
 \`\`\`bash
-curl -s https://api.openai.com/v1/images/generations \\
-  -H "Authorization: Bearer $OPENAI_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model":"dall-e-3","prompt":"...","size":"1792x1024","quality":"hd","response_format":"url"}' \\
-  | jq -r '.data[0].url'
+aa image "a lighthouse at dusk, oil painting" --out assets/images/scene-01-lighthouse.png
+aa image --prompt-file prompts/cover.txt --out cover.png --size portrait --quality high
+aa image "timeline chart with clear year labels" --out chart.png --thinking medium
+aa image --batch scenes.json --jobs 4 --skip-existing   # many scenes at once, resumable
 \`\`\`
+- **Model:** \`gpt-image-2\` by default. \`--model gpt-image-1\` or \`gpt-image-1-mini\` only when
+  gpt-image-2 is unavailable, a transparent background is needed, or cost matters.
+  **Never use DALL-E.** The command refuses it.
+- **Size:** \`landscape\` (1536x1024, the default), \`portrait\` (1024x1536), \`square\`, or WIDTHxHEIGHT.
+- **\`--thinking low|medium|high\`:** slower, for strict layout, legible text, charts, diagrams and maps.
+- **Batch file:** a JSON array of \`{"prompt": "...", "out": "path.png"}\` objects; each may also set
+  size, quality, model or thinking. Use it for a full storyboard instead of one call per scene.
+- Each saved path is printed on stdout. A non-zero exit means at least one image failed.
+- Needs \`OPENAI_API_KEY\` in the environment. Never print or log the key.
+`,
+  'video-editor': `## Video and Audio Processing (ffmpeg)
+There is no video-editor MCP server. Run \`ffmpeg\` and \`ffprobe\` directly through Bash for
+cutting, concatenation, crops, overlays, loudness normalization and encoding. Write long
+filter graphs to a script file in the project so the render can be repeated.
+`,
+  'github': `## GitHub (\`gh\` CLI)
+Use the \`gh\` CLI through Bash for issues, pull requests, releases and API calls. There is no
+GitHub MCP server.
 `,
   'powerpoint': `## PowerPoint (python-pptx)
 Write and execute Python scripts using python-pptx for presentation creation:
@@ -199,10 +286,20 @@ function readTeamConfig(teamDir) {
 
 /**
  * Map MCP servers from config to Claude Code tool patterns.
- * All external services are accessed via Bash CLI — always returns BASE_TOOLS only.
+ * Returns BASE_TOOLS plus a tool pattern for every mcp_server that has a
+ * mapping. Unmapped servers contribute nothing here and are covered by the
+ * CLI docs appendix instead.
  */
 function mapMcpServersToTools(mcpServers) {
-  return [...BASE_TOOLS];
+  const tools = [...BASE_TOOLS];
+  if (!mcpServers || !Array.isArray(mcpServers)) return tools;
+
+  for (const server of mcpServers) {
+    for (const pattern of MCP_SERVER_MAPPING[server] || []) {
+      if (!tools.includes(pattern)) tools.push(pattern);
+    }
+  }
+  return tools;
 }
 
 /**
@@ -539,11 +636,25 @@ function extractWikiAccess(config) {
 
   const lines = ['### Wiki Knowledge Base Access', ''];
 
-  const repoRoot = wiki.repo_root && wiki.repo_root.includes('${WIKI_REPO}')
+  // Two roots, deliberately. repoRootFs is the generating machine's real path and
+  // is used ONLY to read always_load files off disk below. repoRootDisplay is what
+  // goes into the agent's prompt: a portable shell expression that resolves
+  // correctly on the Mac AND in a Linux cloud sandbox, where $HOME is not
+  // /Users/nickd. Baking the absolute path into the prompt broke cloud/iOS mode.
+  const usesToken = Boolean(wiki.repo_root && wiki.repo_root.includes('${WIKI_REPO}'));
+  const repoRootFs = usesToken
     ? wiki.repo_root.replace('${WIKI_REPO}', WIKI_ROOT)
     : (wiki.repo_root || WIKI_ROOT);
-  lines.push(`**Wiki root:** \`${repoRoot}\``);
+  const repoRootDisplay = usesToken || !wiki.repo_root
+    ? '${WIKI_REPO:-$HOME/Workspaces/wiki}'
+    : wiki.repo_root;
+
+  lines.push(`**Wiki root:** \`${repoRootDisplay}\``);
   lines.push('');
+  if (usesToken || !wiki.repo_root) {
+    lines.push('Resolve that expression before use (`echo` it, or just use it inside `git -C`). On Nick\'s Mac it is `~/Workspaces/wiki`. If neither `$WIKI_REPO` nor `~/Workspaces/wiki` exists you are in a fresh cloud sandbox — run `scripts/bootstrap-cloud.sh` in the repo root before any wiki read or write.');
+    lines.push('');
+  }
 
   if (Array.isArray(wiki.read) && wiki.read.length > 0) {
     lines.push('**Read paths (prefix-scoped):**');
@@ -572,7 +683,7 @@ function extractWikiAccess(config) {
   if (Array.isArray(wiki.always_load) && wiki.always_load.length > 0) {
     lines.push('**Always loaded (read at every invocation):**');
     for (const relPath of wiki.always_load) {
-      const absPath = path.join(repoRoot, relPath);
+      const absPath = path.join(repoRootFs, relPath);
       lines.push('');
       lines.push(`#### \`${relPath}\``);
       lines.push('');
@@ -583,6 +694,9 @@ function extractWikiAccess(config) {
         lines.push(content.trim());
         lines.push('```');
       } catch (e) {
+        // Record it — a silent hole in the prompt is how a missing philosophy
+        // page ships to production unnoticed. processAgent drains this.
+        missingAlwaysLoad.push(`${config.id || '?'}: ${relPath} (looked in ${absPath})`);
         lines.push(`*(file not found at generation time: \`${absPath}\`)*`);
       }
     }
@@ -774,13 +888,27 @@ function generateTeamOrchestratorSkill(teamConfig, allAgents) {
     '',
   ];
 
-  // Inject custom orchestrator instructions if present in team.json
+  // Inject custom orchestrator instructions if present in team.json.
+  // {{AA_ROOT}} resolves to the AgentArchitect checkout so shared tooling
+  // (scripts/rag-client-fts.py, the FTS db) stays reachable from spawned repos.
+  // See docs/factory-model.md.
   if (orch.orchestrator_instructions) {
-    lines.push(orch.orchestrator_instructions);
+    lines.push(orch.orchestrator_instructions.split('{{AA_ROOT}}').join(AA_ROOT));
     lines.push('');
   }
 
-  // Build delegation rules with dynamic numbering
+  // Shared block every orchestrator gets (deliverable spawning via `aa new`).
+  // Placed after team-specific instructions so the cross-team escape hatch is
+  // the last word — a team's own "route away" guidance names teams, not commands.
+  const common = loadCommonInstructions(AA_ROOT);
+  if (common) {
+    lines.push(common);
+    lines.push('');
+  }
+
+  // Build delegation rules with dynamic numbering.
+  // Keyed to team-specific instructions only — the shared block is not a
+  // pre-delegation phase, so it must not shift rule numbering.
   const hasCustomInstructions = !!orch.orchestrator_instructions;
   lines.push('## CRITICAL: Delegation Rules');
   lines.push('');
@@ -1004,6 +1132,16 @@ function processAgent(agentId, allAgents = {}, dirs = {}) {
   // Read config
   const config = readAgentConfig(agentDir);
   if (!config) {
+    // A namespace folder holds agents that run embedded in an app rather than as
+    // Claude Code subagents (agents/saltwater-ads/hook-generator runs inside
+    // apps/saltwater-ads). It has no config.json or SKILL.md of its own, only
+    // child agent folders. Skip it instead of failing the whole run: an
+    // always-nonzero exit hid real generation errors.
+    const nested = fs.readdirSync(agentDir).filter(name =>
+      fs.existsSync(path.join(agentDir, name, 'config.json')));
+    if (nested.length > 0 && !fs.existsSync(path.join(agentDir, 'SKILL.md'))) {
+      return { skipped: true, reason: `namespace folder for embedded agent(s): ${nested.join(', ')}` };
+    }
     return { error: `config.json not found for agent: ${agentId}` };
   }
 
@@ -1022,7 +1160,12 @@ function processAgent(agentId, allAgents = {}, dirs = {}) {
   }
 
   // Generate agent file (.claude/agents/)
+  missingAlwaysLoad = [];
   const agentContent = generateAgentFile(config, skillContent, allAgents);
+  const wikiWarnings = missingAlwaysLoad.slice();
+  if (wikiWarnings.length > 0 && process.env.AA_STRICT_ALWAYS_LOAD === '1') {
+    return { error: `always_load file(s) missing (AA_STRICT_ALWAYS_LOAD=1): ${wikiWarnings.join('; ')}` };
+  }
   const agentOutputPath = path.join(outputAgentsDir, `${agentId}.md`);
   fs.writeFileSync(agentOutputPath, agentContent, 'utf-8');
 
@@ -1049,6 +1192,7 @@ function processAgent(agentId, allAgents = {}, dirs = {}) {
     skillGenerated,
     toolCount: mapMcpServersToTools(config.mcp_servers).length,
     specWarnings,
+    wikiWarnings,
   };
 }
 
@@ -1072,6 +1216,13 @@ function processTeam(teamId, allAgents = {}, dirs = {}) {
   const teamConfig = readTeamConfig(teamDir);
   if (!teamConfig) {
     return { error: `team.json not found for team: ${teamId}` };
+  }
+
+  // Skip archived teams — mirrors the archived-agent check above. Without this an
+  // archived team kept emitting a live orchestrator skill, so /<team> still showed
+  // up in the skill list and still routed work to a team that no longer exists.
+  if (teamConfig.status === 'archived') {
+    return { skipped: true, reason: `archived: ${teamConfig.archived_reason || 'no reason given'}` };
   }
 
   // Generate orchestrator skill file
@@ -1217,7 +1368,7 @@ function main() {
   // ---- Process Teams ----
   const teamIds = targetTeam ? [targetTeam] : getAllTeamIds();
 
-  const teamResults = { success: [], errors: [] };
+  const teamResults = { success: [], skipped: [], errors: [] };
 
   if (teamIds.length > 0 && !targetAgent) {
     console.log(`\nProcessing ${teamIds.length} team(s)...\n`);
@@ -1229,6 +1380,9 @@ function main() {
         teamResults.success.push(result);
         const aliasLabel = result.skillName !== result.teamId ? ` as /${result.skillName}` : '';
         console.log(`  [OK] ${result.name} (orchestrator, ${result.memberCount} members${aliasLabel})`);
+      } else if (result.skipped) {
+        teamResults.skipped.push({ teamId, ...result });
+        console.log(`  [SKIP] ${teamId}: ${result.reason}`);
       } else {
         teamResults.errors.push({ teamId, ...result });
         console.log(`  [ERROR] ${teamId}: ${result.error}`);
@@ -1246,6 +1400,12 @@ function main() {
   const totalSpecWarnings = agentResults.success.reduce((acc, r) => acc + (r.specWarnings?.length || 0), 0);
   if (totalSpecWarnings > 0) {
     console.log(`  Spec warnings: ${totalSpecWarnings} (agentskills.io compliance)`);
+  }
+  const allWikiWarnings = agentResults.success.flatMap(r => r.wikiWarnings || []);
+  if (allWikiWarnings.length > 0) {
+    console.log(`\n  [WARN] ${allWikiWarnings.length} always_load file(s) missing — those agents shipped with a hole in their prompt:`);
+    for (const w of allWikiWarnings) console.log(`         ${w}`);
+    console.log('         Fix the wiki path or the config, then regenerate. Set AA_STRICT_ALWAYS_LOAD=1 to make this fatal.');
   }
   if (agentResults.errors.length + teamResults.errors.length > 0) {
     console.log(`  Errors: ${agentResults.errors.length + teamResults.errors.length}`);
@@ -1332,7 +1492,7 @@ function generateForExport(options) {
   }
 
   // Process teams
-  const teamResults = { success: [], errors: [] };
+  const teamResults = { success: [], skipped: [], errors: [] };
   if (fs.existsSync(teamsDir)) {
     const teamIds = teamFilter || fs.readdirSync(teamsDir)
       .filter(name => {
@@ -1344,6 +1504,8 @@ function generateForExport(options) {
       const result = processTeam(teamId, allAgents, dirs);
       if (result.success) {
         teamResults.success.push(result);
+      } else if (result.skipped) {
+        teamResults.skipped.push({ teamId, ...result });
       } else {
         teamResults.errors.push({ teamId, ...result });
       }

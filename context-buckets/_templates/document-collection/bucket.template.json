@@ -16,7 +16,7 @@
     },
     {
       "type": "local",
-      "path": "${GOOGLE_DRIVE_PATH}",
+      "path": "~/Library/CloudStorage/GoogleDrive-{{ACCOUNT}}/{{GDRIVE_FOLDER}}",
       "description": "Google Drive synced folder (via Mac Google Drive app)"
     }
   ],

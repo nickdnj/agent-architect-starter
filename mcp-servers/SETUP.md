@@ -1,6 +1,6 @@
 # MCP Server Setup
 
-This directory holds configuration and optional wrappers for MCP (Model Context Protocol) servers used by your agents.
+This directory holds the catalog of MCP (Model Context Protocol) servers used by your agents. The servers themselves are registered with Claude Code (`claude mcp add`), not run from here.
 
 ## First-time setup
 
@@ -16,8 +16,6 @@ The concierge walks you through Google Cloud project creation, OAuth consent, cr
 
 - `registry/servers.json` — catalog of known MCP servers (what they do, typical use cases)
 - `assignments.json` — which agents/teams are allowed to use which servers
-- `scripts/` — helper scripts for server setup
-- `wrappers/` — thin wrapper scripts if a server needs env vars or path munging
 
 ## Credentials
 

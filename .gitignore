@@ -22,12 +22,6 @@ npm-debug.log*
 .env.local
 .env.*.local
 
-# OAuth credentials and tokens (never commit these)
-credentials.json
-token.json
-**/credentials.json
-**/token.json
-
 # Generated Claude Code agents and skills (regenerate with /sync-agents)
 .claude/agents/*.md
 !.claude/agents/.gitkeep
@@ -70,3 +64,13 @@ docs/saltwater-ads/baseline-data/*.json
 # Firebase deployment artifacts (regenerated on deploy)
 docs/saltwater-ads/prototype/.firebase/
 
+
+# Built team plugins (scripts/build-plugin.js). Generated, and they inline private
+# wiki pages. If plugins ship, publish the built output to a separate private repo.
+plugins/
+
+# OAuth credentials and tokens (never commit these)
+credentials.json
+token.json
+**/credentials.json
+**/token.json

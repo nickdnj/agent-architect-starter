@@ -218,7 +218,7 @@ function main() {
   child.on('exit', (code) => process.exit(code ?? 1));
   child.on('error', (err) => {
     console.error(`Failed to spawn claude CLI: ${err.message}`);
-    console.error(`Is ${HOME_PATH} on PATH?`);
+    console.error('Is ~/.local/bin/claude on PATH?');
     process.exit(1);
   });
 }

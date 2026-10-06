@@ -33,14 +33,16 @@ const SANITIZE_RULES = [
   { pattern: /\/Users\/nickd\/Workspaces\/Contactbook\/[^\s"']*/g, replacement: '${CONTACTBOOK_PATH}' },
   { pattern: /\/Users\/nickd\/AppFolio-Sync/g, replacement: '${APPFOLIO_SYNC_PATH}' },
   { pattern: /\/Users\/nickd\/[^\s"']*/g, replacement: '${HOME_PATH}' },
-  { pattern: /~\/Library\/CloudStorage\/GoogleDrive-[^\s"']*/g, replacement: '${GOOGLE_DRIVE_PATH}' },
+  // Only real account paths (GoogleDrive-<email>). A generic "GoogleDrive-<account>" in doc text is
+  // left alone: rewriting it to ${...} inside generate-agents.js's template literals breaks the script.
+  { pattern: /~\/Library\/CloudStorage\/GoogleDrive-[^\s"'<]*@[^\s"']*/g, replacement: '${GOOGLE_DRIVE_PATH}' },
 ];
 
 // Lines matching these patterns get replaced during copy. Used to strip maintainer-specific
 // team routing hints from the generators so the starter ships clean.
 const LINE_SANITIZERS = [
   {
-    // Strip hardcoded TEAM_KEYWORDS entries for maintainer's specific teams in generate-cowork.js
+    // Strip hardcoded TEAM_KEYWORDS entries for maintainer's specific teams in the generators
     pattern: /^\s*'(wharfside-board-assistant|personal-assistant|altium-solutions|software-project|youtube-content|hardware-dev)':\s*\[[^\]]+\],?\s*$/gm,
     replacement: '',
   },
@@ -161,7 +163,7 @@ const COPY_PATHS = [
   'Architect/examples.md',
   // Core scripts (export-team.js omitted — contains too much maintainer-specific template content)
   'scripts/generate-agents.js',
-  'scripts/generate-cowork.js',
+  'scripts/lib/orchestrator-common.js',  // required by generate-agents.js
   'scripts/build-starter.js',
   'scripts/init-pgvector.sql',
   'scripts/run-agent.js',
@@ -172,8 +174,6 @@ const COPY_PATHS = [
   // MCP server configuration (no credentials — user provides their own)
   'mcp-servers/README.md',
   'mcp-servers/registry',
-  'mcp-servers/scripts',
-  'mcp-servers/wrappers',
   // Docs
   'docs/architecture',
 ];
@@ -188,13 +188,13 @@ const SKIP_NAMES = new Set([
   // Maintainer-specific templates/examples (user will add their own)
   'wharfside-report.html',
   'altium-ai-migration-platform.md',
+  'team-plugins-prototype.md',  // parked internal note about the maintainer's own setup
   'email-iteration.md',
 ]);
 
 // Files the leak scanner should ignore (legitimate references, not data leaks)
 const SCANNER_IGNORE = new Set([
   'scripts/build-starter.js',  // contains sanitization patterns and scanner markers by design
-  'scripts/generate-cowork.js', // may contain references in comments/code unrelated to data
   'scripts/generate-agents.js',
 ]);
 
@@ -532,7 +532,7 @@ const EMPTY_BUCKETS_JSON = {
 
 const STARTER_MCP_SETUP = `# MCP Server Setup
 
-This directory holds configuration and optional wrappers for MCP (Model Context Protocol) servers used by your agents.
+This directory holds the catalog of MCP (Model Context Protocol) servers used by your agents. The servers themselves are registered with Claude Code (\`claude mcp add\`), not run from here.
 
 ## First-time setup
 
@@ -548,8 +548,6 @@ The concierge walks you through Google Cloud project creation, OAuth consent, cr
 
 - \`registry/servers.json\` — catalog of known MCP servers (what they do, typical use cases)
 - \`assignments.json\` — which agents/teams are allowed to use which servers
-- \`scripts/\` — helper scripts for server setup
-- \`wrappers/\` — thin wrapper scripts if a server needs env vars or path munging
 
 ## Credentials
 
