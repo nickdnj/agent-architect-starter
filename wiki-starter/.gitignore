@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Obsidian: keep the shared settings, skip the ones that change on every click
+.obsidian/workspace.json
+.obsidian/workspaces.json
+.obsidian/workspace-mobile.json
+.obsidian/graph.json
+.trash/
