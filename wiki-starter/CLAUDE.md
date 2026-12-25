@@ -1,6 +1,7 @@
-# My wiki: rules for Claude
+# My AI workspace: rules for Claude
 
-This repo is my personal wiki and the home of my agents. Read this file first.
+This repo is where I work with Claude. It holds my wiki and my agents. Read this
+file first.
 Anything in [brackets] is not filled in yet. If you need it, ask me.
 If I say "set me up", follow `SETUP.md`.
 

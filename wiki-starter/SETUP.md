@@ -27,7 +27,8 @@ Send this before you touch anything. Put it in your own words, keep it friendly,
 and keep the order: welcome, big picture, steps, question.
 
 > Welcome! I'm so glad you're here. We're going to build something really useful
-> together, and you don't need to know any code.
+> together, and you don't need to know any code. This folder will be your AI
+> workspace, and your wiki is one part of it.
 >
 > **Here's what you'll have at the end:**
 >
@@ -74,8 +75,8 @@ and keep the order: welcome, big picture, steps, question.
 2. If `CLAUDE.md`, `Home.md` and `.claude/agents/wiki-ingest.md` are all here,
    the files are in place. Go to step 2.
 3. If this is a general folder such as the home folder, Desktop, Documents or
-   Downloads, stop. Ask them to make a new folder called `my-wiki`, open it in
-   the Code tab, and paste the same line again.
+   Downloads, stop. Ask them to make a new folder called `ai-workspace`,
+   open it in the Code tab, and paste the same line again.
 4. If the folder already holds other files, say what you found and check that
    they want the wiki to live here.
 
@@ -204,7 +205,7 @@ any, leave them out and say so kindly.
 They've probably done more than they think. Tell them this up front: they pick
 what goes in, and passwords, keys and customers' private details stay out.
 
-First, check that their wiki repo is private: its page on GitHub says
+First, check that their workspace repo is private: its page on GitHub says
 **Private** beside the name. If it's public, help them change that before any
 business material is saved to GitHub. If they haven't published it yet, remind
 them to keep the private box ticked when they do.

@@ -10,7 +10,7 @@ You need the Claude desktop app on a paid plan, a GitHub account and GitHub
 Desktop. Claude helps you add Obsidian, a free app for seeing your wiki, along the
 way. Then:
 
-1. Make a new, empty folder on your computer called `my-wiki`.
+1. Make a new, empty folder on your computer called `ai-workspace`.
 2. In the Claude app, click the **Code** tab, choose **Local**, and open that
    folder. Set the permission mode to **Manual**.
 3. Paste this:
