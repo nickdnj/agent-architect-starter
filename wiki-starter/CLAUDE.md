@@ -18,6 +18,7 @@ If I say "set me up", follow `SETUP.md`.
 | Quick notes, rough ideas, pasted text | `raw/` |
 | How I like things done | `about-me/preferences.md` |
 | What the business does, prices, hours, policies | `business/business-overview.md` |
+| How we keep track of customers, without their details | `business/customers.md` |
 | Checklists and how-to pages for the business | `business/` |
 | Messages and posts that aren't final | `business/drafts/` |
 | Web apps I've built | `apps/` |
@@ -65,6 +66,18 @@ How to use them:
 - `business-helper` can't reach my apps. Look up what it needs, pass that along,
   and save or send the result yourself once I've approved it.
 
+## Customers
+
+`business/customers.md` says where the customer list lives. If that page doesn't
+exist yet, offer step 7 of `SETUP.md`.
+
+- Look someone up, or list who's due a follow-up, whenever I ask.
+- Before you add, change or delete a row, show me the change and wait for my OK.
+- Before anyone is contacted, show me the message and wait for me to say send.
+- Customer names and contact details stay in the list. Don't copy them into this
+  repo. In a saved draft, write [customer name]. Fill in the real name only in
+  the message itself.
+
 ## When I say "file my notes"
 
 1. Run `wiki-ingest` with "Mode: plan". It changes nothing.
@@ -106,7 +119,8 @@ This wiki starts with the business and grows from there.
 
 ## Never put in this repo
 
-- Customer payment details, bank numbers or tax IDs.
+- Customer names, contact details or payment details.
+- Bank numbers or tax IDs.
 - Private details about other people, such as health or family matters.
 - Passwords, keys or sign-in codes.
 

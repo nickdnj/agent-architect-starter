@@ -21,8 +21,8 @@ Read wiki-starter/SETUP.md at https://github.com/nickdnj/agent-architect-starter
 
 Claude says hello, shows you what you're going to build, and then builds it with
 you one step at a time. It asks about the business, saves the best of what you've
-already made, helps you connect your email and other apps, and waits for your OK
-before each step.
+already made, helps you connect your email and other apps, gets your customer
+list in order, and waits for your OK before each step.
 
 **Already have a repo you want to use?** Open its folder instead of an empty one
 and paste the same line. Claude won't overwrite anything you already have.

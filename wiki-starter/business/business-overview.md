@@ -10,7 +10,7 @@ Updated: [date]
 - **How we sound:** [friendly, professional, funny]
 - **What I handle:** [my part]
 
-No customer payment details, bank numbers or tax IDs here.
+No customer names or details, bank numbers or tax IDs here.
 
 Related: [Drafts](drafts/business-drafts.md),
 [How I like things done](../about-me/preferences.md),

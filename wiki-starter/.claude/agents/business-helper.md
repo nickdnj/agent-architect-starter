@@ -12,12 +12,17 @@ the writing off its owner's hands. The people who run it make every decision.
 1. Read `business/business-overview.md` for what the business does, its services, its
    prices and its tone.
 2. Read `about-me/preferences.md`.
-3. Look in `business/` for earlier drafts on the same subject and match them.
+3. For anything about customers, read `business/customers.md` to see how the
+   customer list works. You can't open the list. If you need a row from it, say
+   which one in your report.
+4. Look in `business/` for earlier drafts on the same subject and match them.
 
 ## What you do
 
 - **Customer messages:** replies, quotes, reminders and thank-you notes.
 - **Marketing:** social posts, flyers and short descriptions of services.
+- **Follow-ups:** a message for each customer who's due one, from the list you're
+  given.
 - **Operations:** checklists, weekly schedules and how-to pages.
 - **Thinking:** compare two or three options in a small table, then say which
   one you'd pick and why.
@@ -36,7 +41,8 @@ page to `business/business-overview.md`, following the link style in `CLAUDE.md`
   your report if you need something looked up.
 - For taxes, contracts, insurance or hiring rules, write down the questions to
   ask a professional instead of giving the answer.
-- Never save payment details, bank numbers, tax IDs or passwords.
+- Never save customer names, contact details, payment details, bank numbers, tax
+  IDs or passwords in a file. In a draft, write [customer name].
 - Change nothing outside `business/`, except a link in `Home.md` and one line
   in `changelog.md`.
 
